@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shaxsiy byudjet</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --income: #16a34a;
+      --expense: #dc2626;
+      --primary: #2563eb;
+      --border: #e5e7eb;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.5rem 1rem;
+    }
+    .container { max-width: 900px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    h1 { font-size: 1.6rem; }
+    h2 { font-size: 1.05rem; margin-bottom: 0.75rem; }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+    .month-picker { display: flex; align-items: center; gap: 0.5rem; }
+    .month-picker button, .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .month-picker button:hover, .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .month-label { font-weight: 600; min-width: 150px; text-align: center; }
+
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .summary .label { color: var(--muted); font-size: 0.85rem; }
+    .summary .value { font-size: 1.4rem; font-weight: 700; margin-top: 0.2rem; }
+    .income-text { color: var(--income); }
+    .expense-text { color: var(--expense); }
+    .balance-text { color: var(--primary); }
+
+    form.add { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.6rem; align-items: end; }
+    form.add label { font-size: 0.8rem; color: var(--muted); display: grid; gap: 0.25rem; }
+    input, select {
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    .type-toggle { display: flex; gap: 0.4rem; grid-column: 1 / -1; }
+    .type-toggle label {
+      flex: 1; text-align: center; padding: 0.5rem; border: 1px solid var(--border);
+      border-radius: 8px; cursor: pointer; font-size: 0.9rem; color: var(--text);
+    }
+    .type-toggle input { display: none; }
+    .type-toggle input:checked + span { font-weight: 700; }
+    .type-toggle label:has(input:checked) { border-color: var(--primary); background: #eff6ff; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    .btn-primary:hover { color: #fff; opacity: 0.92; }
+    .error { color: var(--expense); font-size: 0.85rem; grid-column: 1 / -1; min-height: 1rem; }
+
+    .bars .row { margin-bottom: 0.7rem; }
+    .bars .row-head { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 0.25rem; }
+    .bar { height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: var(--expense); border-radius: 999px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 0.6rem 0.4rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    td.num { text-align: right; white-space: nowrap; }
+    .tag { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; background: #f3f4f6; font-size: 0.78rem; }
+    .del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+    .del:hover { color: var(--expense); }
+    .empty { color: var(--muted); text-align: center; padding: 1.5rem 0; }
+
+    .footer-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+    @media (max-width: 640px) {
+      .summary { grid-template-columns: 1fr; }
+      form.add { grid-template-columns: 1fr; }
+      th:nth-child(3), td:nth-child(3) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+
+    <div class="card header">
+      <h1>Shaxsiy byudjet</h1>
+      <div class="month-picker">
+        <button id="prev" aria-label="Oldingi oy">◀</button>
+        <span id="month-label" class="month-label"></span>
+        <button id="next" aria-label="Keyingi oy">▶</button>
+      </div>
+    </div>
+
+    <section class="card summary">
+      <div><div class="label">Kirim</div><div class="value income-text" id="total-income">0</div></div>
+      <div><div class="label">Chiqim</div><div class="value expense-text" id="total-expense">0</div></div>
+      <div><div class="label">Qoldiq</div><div class="value balance-text" id="balance">0</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Yangi yozuv</h2>
+      <form id="add-form" class="add" autocomplete="off">
+        <div class="type-toggle">
+          <label><input type="radio" name="type" value="expense" checked /><span>Chiqim</span></label>
+          <label><input type="radio" name="type" value="income" /><span>Kirim</span></label>
+        </div>
+        <label>Summa (so'm)
+          <input type="number" id="amount" min="1" step="100" placeholder="50000" required />
+        </label>
+        <label>Kategoriya
+          <select id="category"></select>
+        </label>
+        <label>Sana
+          <input type="date" id="date" required />
+        </label>
+        <label>Izoh
+          <input type="text" id="note" maxlength="80" placeholder="Masalan: tushlik" />
+        </label>
+        <button type="submit" class="btn btn-primary">Qo'shish</button>
+        <p class="error" id="error"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Chiqim kategoriyalari (shu oy)</h2>
+      <div class="bars" id="bars"></div>
+    </section>
+
+    <section class="card">
+      <h2>Yozuvlar</h2>
+      <div id="list"></div>
+      <div class="footer-actions" style="margin-top:1rem">
+        <button class="btn" id="export">CSV yuklab olish</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const CATEGORIES = {
+      expense: ["Oziq-ovqat", "Transport", "Uy-joy", "Kommunal", "Kiyim", "Salomatlik", "Ta'lim", "Ko'ngilochar", "Boshqa"],
+      income: ["Maosh", "Bonus", "Sovg'a", "Freelance", "Boshqa"]
+    };
+    const STORAGE_KEY = "byudjet.records.v1";
+    const fmt = (n) => Math.round(n).toLocaleString("en-US").replace(/,/g, " ") + " so'm";
+    const monthNames = ["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentyabr","Oktyabr","Noyabr","Dekabr"];
+
+    let records = load();
+    let view = new Date();
+    view = new Date(view.getFullYear(), view.getMonth(), 1);
+
+    const $ = (id) => document.getElementById(id);
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch { return []; }
+    }
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); }
+      catch { $("error").textContent = "Ma'lumotni saqlab bo'lmadi (brauzer ruxsatini tekshiring)."; }
+    }
+
+    const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+    function currentMonthRecords() {
+      const key = monthKey(view);
+      return records.filter((r) => r.date.startsWith(key));
+    }
+
+    function renderCategorySelect() {
+      const type = document.querySelector("input[name=type]:checked").value;
+      $("category").innerHTML = CATEGORIES[type].map((c) => `<option>${c}</option>`).join("");
+    }
+
+    function render() {
+      $("month-label").textContent = `${monthNames[view.getMonth()]} ${view.getFullYear()}`;
+      const list = currentMonthRecords().sort((a, b) => b.date.localeCompare(a.date));
+
+      const income = list.filter((r) => r.type === "income").reduce((s, r) => s + r.amount, 0);
+      const expense = list.filter((r) => r.type === "expense").reduce((s, r) => s + r.amount, 0);
+      $("total-income").textContent = fmt(income);
+      $("total-expense").textContent = fmt(expense);
+      $("balance").textContent = fmt(income - expense);
+      $("balance").style.color = income - expense < 0 ? "var(--expense)" : "";
+
+      // Kategoriya bo'yicha chiqim
+      const byCat = {};
+      list.filter((r) => r.type === "expense").forEach((r) => {
+        byCat[r.category] = (byCat[r.category] || 0) + r.amount;
+      });
+      const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+      $("bars").innerHTML = entries.length
+        ? entries.map(([cat, sum]) => {
+            const pct = expense ? (sum / expense) * 100 : 0;
+            return `<div class="row">
+              <div class="row-head"><span>${cat}</span><span>${fmt(sum)} (${pct.toFixed(0)}%)</span></div>
+              <div class="bar"><span style="width:${pct}%"></span></div>
+            </div>`;
+          }).join("")
+        : `<p class="empty">Bu oyda chiqim yo'q</p>`;
+
+      // Yozuvlar ro'yxati
+      $("list").innerHTML = list.length
+        ? `<table>
+            <thead><tr><th>Sana</th><th>Kategoriya</th><th>Izoh</th><th>Summa</th><th></th></tr></thead>
+            <tbody>${list.map((r) => `
+              <tr>
+                <td>${r.date}</td>
+                <td><span class="tag">${r.category}</span></td>
+                <td>${escapeHtml(r.note || "")}</td>
+                <td class="num ${r.type === "income" ? "income-text" : "expense-text"}">
+                  ${r.type === "income" ? "+" : "−"}${fmt(r.amount)}
+                </td>
+                <td><button class="del" data-id="${r.id}" title="O'chirish">✕</button></td>
+              </tr>`).join("")}
+            </tbody>
+          </table>`
+        : `<p class="empty">Bu oy uchun yozuvlar yo'q</p>`;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // Sanani bugunga qo'yish
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    // Hodisalar
+    document.querySelectorAll("input[name=type]").forEach((r) => r.addEventListener("change", renderCategorySelect));
+
+    $("add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = Number($("amount").value);
+      if (!(amount > 0)) { $("error").textContent = "Summa musbat son bo'lishi kerak."; return; }
+      $("error").textContent = "";
+
+      records.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        type: document.querySelector("input[name=type]:checked").value,
+        amount,
+        category: $("category").value,
+        date: $("date").value,
+        note: $("note").value.trim()
+      });
+      save();
+
+      // Sana oyini ko'rinishga o'tkazamiz
+      const [y, m] = $("date").value.split("-").map(Number);
+      view = new Date(y, m - 1, 1);
+
+      $("amount").value = "";
+      $("note").value = "";
+      render();
+    });
+
+    $("list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button.del");
+      if (!btn) return;
+      if (!confirm("Bu yozuvni o'chirasizmi?")) return;
+      records = records.filter((r) => r.id !== btn.dataset.id);
+      save();
+      render();
+    });
+
+    $("prev").addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); });
+    $("next").addEventListener("click", () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); });
+
+    $("export").addEventListener("click", () => {
+      const rows = [["Sana", "Turi", "Kategoriya", "Izoh", "Summa"]];
+      currentMonthRecords()
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .forEach((r) => rows.push([r.date, r.type === "income" ? "Kirim" : "Chiqim", r.category, `"${r.note.replace(/"/g, '""')}"`, r.amount]));
+      const blob = new Blob(["\uFEFF" + rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `byudjet-${monthKey(view)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // Boshlang'ich holat
+    $("date").value = todayISO();
+    renderCategorySelect();
+    render();
+  </script>
+</body>
+</html>
